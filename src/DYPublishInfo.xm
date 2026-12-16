@@ -82,7 +82,7 @@ static NSString *RegionText(id model) {
     static NSString *reuseID = @"DYPISettingSwitchCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:reuseID];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleDefault reuseIdentifier:reuseID];
-    NSArray *titles = @[@"显示具体发布时间", @"显示作品相对发布时间", @"显示发布地区"];
+    NSArray *titles = @[@"显示具体发布时间", @"显示作品发布时间", @"显示发布地区"];
     NSArray *keys = @[kTime, kRelative, kRegion];
     cell.textLabel.text = titles[indexPath.row];
     cell.selectionStyle = UITableViewCellSelectionStyleNone;
