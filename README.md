@@ -15,5 +15,3 @@
 ## 编译
 需要 Theos、iOS SDK、Logos。GitHub Actions 工作流目标产物为 dylib 与 rootless deb。
 
-## 验证状态
-源码已合并行政区划表，但尚未在 GitHub Actions 实际编译，也未在抖音 41.4.0 真机验证 Hook 的运行时类、属性和显示效果。不能将当前源码 ZIP 视为已验证安装包。
