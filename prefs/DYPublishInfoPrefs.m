@@ -36,8 +36,8 @@
         self.view.backgroundColor = UIColor.systemGroupedBackgroundColor;
         self.tableView.backgroundColor = UIColor.systemGroupedBackgroundColor;
     } else {
-        self.view.backgroundColor = [UIColor groupTableViewBackgroundColor];
-        self.tableView.backgroundColor = [UIColor groupTableViewBackgroundColor];
+        self.view.backgroundColor = [UIColor systemGroupedBackgroundColor];
+self.tableView.backgroundColor = [UIColor systemGroupedBackgroundColor];
     }
 }
 
