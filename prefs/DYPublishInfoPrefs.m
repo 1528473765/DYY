@@ -97,7 +97,7 @@
                             @"DYPI_ShowExactTime",
                             @"格式：2026-12-16 13:35:24")];
 
-        [a addObject:toggle(@"显示作品相对发布时间",
+        [a addObject:toggle(@"显示作品几天前发布",
                             @"DYPI_ShowRelativeTime",
                             @"超过30天按每30天显示一个月前")];
 

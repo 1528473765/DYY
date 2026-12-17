@@ -10,6 +10,7 @@ static NSString * const kTime = @"DYPI_ShowExactTime";
 static NSString * const kRelative = @"DYPI_ShowRelativeTime";
 static NSString * const kRegion = @"DYPI_ShowRegion";
 static NSString * const kTextColor = @"DYPI_PublishTextColor";
+static NSString * const kLongVideoProgress = @"DYPI_LongVideoProgressAlwaysVisible";
 static CFStringRef const kDYPISettingsDomain = CFSTR("com.dy.publishinfo");
 
 // Use CFPreferences rather than writing the global plist directly. This works
@@ -226,31 +227,31 @@ static NSString *RegionText(id model) {
     CFPreferencesAppSynchronize(kDYPISettingsDomain);
 }
 - (NSInteger)numberOfSectionsInTableView:(UITableView *)tableView { return 1; }
-- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 5; }
+- (NSInteger)tableView:(UITableView *)tableView numberOfRowsInSection:(NSInteger)section { return 6; }
 - (NSString *)tableView:(UITableView *)tableView titleForHeaderInSection:(NSInteger)section {
     return nil;
 }
 - (UITableViewCell *)tableView:(UITableView *)tableView cellForRowAtIndexPath:(NSIndexPath *)indexPath {
-    BOOL isSwitch = indexPath.row < 3;
+    BOOL isSwitch = indexPath.row < 4;
     NSString *reuseID = isSwitch ? @"DYPISettingSwitchCell" : @"DYPISettingColorCell";
     UITableViewCell *cell = [tableView dequeueReusableCellWithIdentifier:reuseID];
     if (!cell) cell = [[UITableViewCell alloc] initWithStyle:UITableViewCellStyleValue1 reuseIdentifier:reuseID];
-    NSArray *titles = @[@"显示具体发布时间", @"显示作品相对发布时间", @"显示发布地区"];
+    NSArray *titles = @[@"显示具体发布时间", @"显示作品几天前发布", @"显示发布地区", @"超过一分钟视频进度条常显"];
     if (isSwitch) {
-        NSArray *keys = @[kTime, kRelative, kRegion];
+        NSArray *keys = @[kTime, kRelative, kRegion, kLongVideoProgress];
         cell.textLabel.text = titles[indexPath.row];
         cell.detailTextLabel.text = nil;
         cell.accessoryType = UITableViewCellAccessoryNone;
         UISwitch *toggle = [UISwitch new];
-        toggle.on = Pref(keys[indexPath.row], YES);
+        toggle.on = Pref(keys[indexPath.row], indexPath.row == 3 ? NO : YES);
         toggle.tag = indexPath.row;
         [toggle addTarget:self action:@selector(dypi_switchChanged:) forControlEvents:UIControlEventValueChanged];
         cell.accessoryView = toggle;
     } else {
         cell.accessoryView = nil;
         cell.accessoryType = UITableViewCellAccessoryDisclosureIndicator;
-        if (indexPath.row == 3) {
-            cell.textLabel.text = @"修改文本颜色";
+        if (indexPath.row == 4) {
+            cell.textLabel.text = @"修改文字颜色";
             cell.detailTextLabel.text = DYPIStoredTextColor() ?: @"默认";
         } else {
             cell.textLabel.text = @"恢复默认颜色";
@@ -273,14 +274,14 @@ static NSString *RegionText(id model) {
 }
 - (void)tableView:(UITableView *)tableView didSelectRowAtIndexPath:(NSIndexPath *)indexPath {
     [tableView deselectRowAtIndexPath:indexPath animated:YES];
-    if (indexPath.row == 3) {
+    if (indexPath.row == 4) {
         UIColorPickerViewController *picker = [UIColorPickerViewController new];
         picker.delegate = self;
         picker.supportsAlpha = NO;
         picker.selectedColor = DYPIColorFromHex(DYPIStoredTextColor()) ?: UIColor.labelColor;
         if (@available(iOS 13.0, *)) picker.overrideUserInterfaceStyle = self.overrideUserInterfaceStyle;
         [self presentViewController:picker animated:YES completion:^{ picker.presentationController.delegate = self; }];
-    } else if (indexPath.row == 4) {
+    } else if (indexPath.row == 5) {
         UIAlertController *alert = [UIAlertController alertControllerWithTitle:@"恢复默认颜色？"
             message:@"将清除自定义颜色，恢复抖音原本的文字颜色。" preferredStyle:UIAlertControllerStyleAlert];
         [alert addAction:[UIAlertAction actionWithTitle:@"取消" style:UIAlertActionStyleCancel handler:nil]];
@@ -303,7 +304,7 @@ static NSString *RegionText(id model) {
     }
 }
 - (void)dypi_switchChanged:(UISwitch *)sender {
-    NSArray *keys = @[kTime, kRelative, kRegion];
+    NSArray *keys = @[kTime, kRelative, kRegion, kLongVideoProgress];
     if (sender.tag >= 0 && sender.tag < (NSInteger)keys.count) {
         DYPIWritePref(keys[sender.tag], sender.isOn);
     }
@@ -315,6 +316,48 @@ static UIViewController *DYPICreateSettingsController(UIViewController *hostCont
     // real colors from Douyin's current settings screen, including app-only dark mode.
     return [[DYPISettingsViewController alloc] initWithHostController:hostController];
 }
+
+// MARK: - Long-video progress bar visibility
+// Douyin reports videoDuration in milliseconds. Keep its native visibility
+// behavior for clips <= 60s; for longer videos, force the stable-state bar visible.
+@interface AWEFeedProgressSlider : UIView
+@property (nonatomic, weak) id progressSliderDelegate;
+@end
+@interface AWEDProgressCoreContainer : NSObject
+- (double)videoDuration;
+- (BOOL)shouldTransparentProgressSliderOnStableState;
+@end
+@interface AWEDProgressStateChangeContainer : NSObject
+- (AWEFeedProgressSlider *)progressSlider;
+- (BOOL)shouldTransparentProgressSliderOnStableState;
+@end
+static BOOL DYPIIsLongVideoForState(id state) {
+    @try {
+        AWEFeedProgressSlider *slider = [state respondsToSelector:@selector(progressSlider)] ? [state progressSlider] : nil;
+        id core = slider.progressSliderDelegate;
+        if ([core respondsToSelector:@selector(videoDuration)]) {
+            double durationMS = ((double (*)(id, SEL))objc_msgSend)(core, @selector(videoDuration));
+            return isfinite(durationMS) && durationMS > 60000.0;
+        }
+    } @catch (__unused NSException *exception) {}
+    return NO;
+}
+%hook AWEDProgressStateChangeContainer
+- (BOOL)shouldTransparentProgressSliderOnStableState {
+    if (Pref(kLongVideoProgress, NO) && DYPIIsLongVideoForState(self)) return NO;
+    return %orig;
+}
+%end
+
+%hook AWEDProgressCoreContainer
+- (BOOL)shouldTransparentProgressSliderOnStableState {
+    if (Pref(kLongVideoProgress, NO)) {
+        double durationMS = [self respondsToSelector:@selector(videoDuration)] ? [self videoDuration] : 0;
+        if (isfinite(durationMS) && durationMS > 60000.0) return NO;
+    }
+    return %orig;
+}
+%end
 
 @interface AWEPlayInteractionTimestampElement : NSObject
 @property (nonatomic, strong) id model;
