@@ -1,6 +1,7 @@
 TARGET := iphone:clang:latest:14.0
 ARCHS := arm64 arm64e
 INSTALL_TARGET_PROCESSES := Aweme
+
 include $(THEOS)/makefiles/common.mk
 
 TWEAK_NAME = DYPublishInfo
@@ -13,7 +14,10 @@ include $(THEOS_MAKE_PATH)/tweak.mk
 BUNDLE_NAME = DYPublishInfoPrefs
 DYPublishInfoPrefs_FILES = prefs/DYPublishInfoPrefs.m
 DYPublishInfoPrefs_INSTALL_PATH = /Library/PreferenceBundles
-DYPublishInfoPrefs_FRAMEWORKS = UIKit Preferences
+DYPublishInfoPrefs_FRAMEWORKS = UIKit
+# Preferences.framework is a private framework and is not present in the
+# GitHub Actions iOS SDK stubs. Resolve its Objective-C classes at runtime.
+DYPublishInfoPrefs_LDFLAGS = -undefined dynamic_lookup
 include $(THEOS_MAKE_PATH)/bundle.mk
 
 after-install::
